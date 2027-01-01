@@ -1,4 +1,4 @@
-JUEGOS FRESCASCO: ajedrez y damas / chess and checkers
+JUEGOS FRESCASCO: ajedrez, damas y Ruta Fresca / chess, checkers and Ruta Fresca
 
 Sube esta carpeta completa a tu sitio web, por ejemplo como /juego.
 La pagina de inicio es index.html. No necesita base de datos ni instalacion.

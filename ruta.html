@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ruta Fresca</title>
+<meta name="claude:search" content="Ruta Fresca, a Frescasco arcade game for phones. An endless motorbike ride down a chessboard road: swipe to change lanes or jump, dodge dirty helmets, overtake riders and collect bubbles for points. Flat orange, teal and blush illustration, in Spanish and English. An endless runner.">
+<link rel="icon" href="icon.svg">
+<style>
+@font-face{font-family:'Instrument Serif';src:url(fonts/instrument-serif.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Outfit;src:url(fonts/outfit.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{--orange:#d15a3a;--teal:#006e7d;--blush:#f2bcae;--mist:#b1cdd0;--ink:#141414;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;overflow:hidden;overscroll-behavior:none;background:var(--blush);color:var(--ink);font:16px/1.4 Outfit,Arial,sans-serif;color-scheme:light;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+button{font:600 17px/1.1 Outfit,Arial,sans-serif;min-height:48px;padding:0 20px;border:2px solid var(--teal);border-radius:4px;background:#fff;color:var(--teal);cursor:pointer;touch-action:manipulation}
+button:hover{background:var(--teal);color:#fff}
+button.main{background:var(--orange);border-color:var(--orange);color:#000;font-size:20px;min-height:58px;width:100%}
+button.main:hover{background:var(--ink);border-color:var(--ink);color:#fff}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px #fff}
+h1,h2{font:400 60px/.95 'Instrument Serif',Georgia,serif;margin:0}
+p{margin:0}
+#hud{position:fixed;inset:calc(12px + var(--t)) 12px auto 16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#pts{font:400 54px/.9 'Instrument Serif',Georgia,serif;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:10px}
+#mul{font:800 18px/1 Outfit,Arial,sans-serif;background:var(--ink);color:#fff;border-radius:4px;padding:5px 7px}
+#met{font-weight:600;font-size:17px;font-variant-numeric:tabular-nums;margin-top:4px}
+#hud.night{color:#fff}#hud.night #mul{background:#fff;color:var(--ink)}
+#right{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+#pause{pointer-events:auto;width:48px;padding:0;display:grid;place-items:center;border-color:transparent}
+#pause svg{width:22px;height:22px;fill:currentColor}
+#foam{width:112px;height:16px;border-radius:8px;background:#fff;overflow:hidden;border:2px solid var(--ink)}
+#foam i{display:block;height:100%;width:100%;background:#008a9d;transform-origin:left;transform:scaleX(0)}
+#lives{display:flex;gap:4px}#lives svg{width:34px;height:30px;display:block}
+.sheet{position:fixed;inset:auto 0 0;background:#fff;padding:22px 20px calc(20px + var(--b));display:grid;gap:16px;max-height:100%;overflow:auto}
+.sheet>*{width:100%;max-width:440px;margin-inline:auto}
+#top{position:fixed;inset:calc(16px + var(--t)) 16px auto 20px;display:flex;justify-content:space-between;align-items:center}
+#top svg{width:162px;height:26px;display:block}
+.plate{background:#fff;padding:12px 14px;border-radius:4px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+li{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;line-height:1.3}
+li svg{width:40px;height:34px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nums{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:12px;align-items:end}
+.nums b{display:block;font:400 34px/1 'Instrument Serif',Georgia,serif;font-variant-numeric:tabular-nums}
+.nums div:first-child b{font-size:64px;line-height:.85;color:#b5452a}
+.nums span{font-size:15px}
+.tag{font:400 24px/1.1 'Instrument Serif',Georgia,serif;text-align:center}
+#best{font-weight:600}
+@media(min-width:760px){.sheet{inset:auto auto 32px 32px;width:440px;border-radius:6px;padding:28px}}
+@media(max-height:640px){h1,h2{font-size:42px}.sheet{gap:10px;padding-top:14px}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="img" aria-label="Ruta Fresca"></canvas>
+<div id="hud" hidden>
+  <div><div id="pts"><span id="score">0</span><span id="mul" hidden></span></div><div id="met">0 m</div></div>
+  <div id="right"><button id="pause" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button>
+  <div id="lives" role="img"></div><div id="foam" role="img"><i></i></div></div>
+</div>
+<div id="top"><div class="plate"><svg viewBox="77.56 228.23 326.77 52.59" role="img" aria-label="Frescasco"><path fill-rule="nonzero" fill="#d15a3a" d="M113.90 279.83L113.90 244.41L126.54 244.41L126.54 279.83L113.90 279.83ZM126.54 260.54L120.90 255.80C122.28 251.81 124.13 248.79 126.44 246.75C128.76 244.71 131.79 243.69 135.53 243.69C137.20 243.69 138.65 243.91 139.89 244.36C141.12 244.81 142.17 245.48 143.01 246.37L135.73 256.18C135.32 255.72 134.77 255.36 134.09 255.09C133.40 254.81 132.61 254.68 131.71 254.68C130.07 254.68 128.80 255.18 127.89 256.17C126.99 257.16 126.54 258.62 126.54 260.54Z"/><path fill-rule="evenodd" fill="#d15a3a" d="M93.84 228.23L110.13 228.23L110.13 244.52C101.13 244.52 93.84 237.23 93.84 228.23Z"/><path fill-rule="evenodd" fill="#d15a3a" d="M90.40 276.43C91.18 274.99 90.67 274.05 89.74 272.49C88.90 271.09 87.83 269.84 86.55 268.84C85.67 268.15 84.95 267.77 84.11 267.28C82.95 266.59 81.26 265.62 80.44 264.74C79.34 263.59 78.51 262.18 78.03 260.63C77.83 259.98 77.69 259.30 77.62 258.60C77.58 258.20 77.57 257.80 77.56 257.40C77.56 257.32 77.56 257.23 77.57 257.15L77.56 257.15C77.59 253.31 79.02 249.79 81.35 247.09C81.72 246.67 82.10 246.27 82.51 245.89C82.95 245.47 83.43 245.08 83.92 244.71C84.24 244.52 84.55 244.31 84.85 244.08C85.74 243.39 86.51 242.55 87.11 241.60C87.25 241.42 87.37 241.22 87.46 241.01C87.56 240.75 87.62 240.46 87.62 240.16C87.62 238.89 86.59 237.86 85.33 237.86C84.48 237.86 83.75 238.32 83.35 238.99C83.30 239.07 83.27 239.14 83.23 239.22C82.58 240.51 82.22 241.98 82.22 243.53C82.22 244.18 78.48 242.73 79.17 241.89C80.62 240.11 81.61 237.74 81.66 235.27C81.70 233.20 81.33 230.82 79.56 228.23C81.36 228.25 82.40 228.25 84.00 228.23C84.04 228.23 84.08 228.23 84.12 228.23C88.05 228.23 91.43 230.59 92.93 233.96C93.46 235.15 93.75 236.47 93.75 237.86C93.75 239.22 93.47 240.51 92.97 241.68C92.05 243.80 90.39 245.53 88.31 246.54L94.01 246.54L104.59 246.54L104.59 260.71C98.16 260.71 92.73 256.43 91.00 250.57C90.87 250.85 90.76 251.13 90.65 251.42C90.47 251.94 90.31 252.47 90.19 253.01C89.97 253.98 89.85 254.99 89.85 256.03C89.85 258.46 90.49 260.74 91.61 262.71C94.04 267.01 94.46 271.03 94.61 275.70C94.69 278.07 94.61 280.82 94.61 280.82L79.56 280.82L79.56 275.52C79.50 272.89 80.50 269.71 83.24 269.56C85.05 269.46 86.69 270.80 88.02 272.57C89.36 274.35 89.46 275.65 87.94 276.34C86.81 276.86 85.31 276.49 84.79 275.58C83.93 274.11 86.02 271.35 83.86 271.49C82.49 271.57 82.20 275.10 82.70 276.15C83.05 276.89 84.01 277.68 86.08 277.65C87.52 277.62 89.82 277.50 90.40 276.43Z"/><path fill-rule="nonzero" fill="#d15a3a" d="M162.46 280.66C158.47 280.66 154.96 279.88 151.91 278.31C148.86 276.74 146.48 274.55 144.75 271.74C143.02 268.94 142.16 265.73 142.16 262.12C142.16 258.55 143.00 255.37 144.68 252.59C146.37 249.81 148.68 247.61 151.60 246.00C154.53 244.39 157.82 243.58 161.48 243.58C165.07 243.58 168.25 244.34 171.01 245.85C173.77 247.37 175.93 249.46 177.50 252.14C179.07 254.82 179.85 257.88 179.85 261.32C179.85 262.01 179.82 262.73 179.75 263.48C179.67 264.23 179.53 265.09 179.31 266.07L148.06 266.23L148.06 258.08L174.32 257.92L168.63 261.45C168.61 259.47 168.33 257.84 167.81 256.55C167.28 255.27 166.51 254.29 165.49 253.63C164.47 252.96 163.19 252.63 161.66 252.63C160.07 252.63 158.68 253.01 157.51 253.77C156.34 254.53 155.45 255.62 154.82 257.02C154.20 258.43 153.89 260.13 153.89 262.12C153.89 264.15 154.23 265.86 154.90 267.27C155.57 268.68 156.54 269.74 157.80 270.48C159.07 271.21 160.62 271.57 162.44 271.57C164.15 271.57 165.68 271.28 167.02 270.71C168.36 270.14 169.56 269.25 170.62 268.04L177.21 274.59C175.45 276.61 173.32 278.12 170.84 279.14C168.35 280.15 165.56 280.66 162.46 280.66Z"/><path fill-rule="nonzero" fill="#d15a3a" d="M198.14 280.82C195.99 280.82 193.86 280.54 191.75 279.98C189.64 279.42 187.68 278.64 185.88 277.65C184.07 276.65 182.54 275.49 181.29 274.18L188.15 267.15C189.32 268.37 190.71 269.32 192.31 270.01C193.92 270.69 195.64 271.03 197.47 271.03C198.53 271.03 199.35 270.88 199.93 270.58C200.50 270.29 200.79 269.87 200.79 269.33C200.79 268.55 200.38 267.97 199.56 267.57C198.75 267.17 197.71 266.81 196.44 266.49C195.17 266.17 193.83 265.79 192.42 265.33C191.01 264.88 189.66 264.26 188.37 263.48C187.09 262.69 186.05 261.60 185.25 260.21C184.45 258.82 184.06 257.03 184.06 254.84C184.06 252.58 184.66 250.60 185.88 248.88C187.10 247.16 188.83 245.80 191.06 244.80C193.30 243.81 195.90 243.31 198.88 243.31C201.94 243.31 204.84 243.83 207.58 244.87C210.33 245.92 212.54 247.48 214.20 249.57L207.29 256.60C206.13 255.27 204.84 254.36 203.43 253.85C202.02 253.35 200.74 253.10 199.59 253.10C198.50 253.10 197.72 253.26 197.23 253.58C196.74 253.90 196.49 254.32 196.49 254.84C196.49 255.48 196.89 255.99 197.69 256.38C198.49 256.77 199.52 257.12 200.79 257.43C202.05 257.74 203.38 258.14 204.78 258.62C206.17 259.09 207.50 259.76 208.77 260.61C210.04 261.46 211.07 262.58 211.87 263.99C212.66 265.39 213.06 267.20 213.06 269.43C213.06 272.92 211.71 275.69 209.02 277.74C206.33 279.80 202.71 280.82 198.14 280.82Z"/><path fill-rule="nonzero" fill="#006e7d" d="M236.31 280.66C232.55 280.66 229.17 279.86 226.16 278.27C223.15 276.68 220.77 274.48 219.04 271.67C217.30 268.86 216.43 265.70 216.43 262.17C216.43 258.60 217.31 255.42 219.06 252.61C220.82 249.81 223.21 247.61 226.24 246.00C229.27 244.39 232.68 243.58 236.47 243.58C239.25 243.58 241.77 244.04 244.04 244.95C246.31 245.86 248.37 247.23 250.23 249.05L242.25 257.05C241.52 256.31 240.69 255.76 239.76 255.39C238.82 255.03 237.73 254.84 236.47 254.84C235.11 254.84 233.88 255.14 232.80 255.75C231.71 256.35 230.84 257.19 230.20 258.26C229.55 259.34 229.23 260.61 229.23 262.07C229.23 263.51 229.55 264.79 230.20 265.89C230.84 266.98 231.72 267.84 232.82 268.47C233.93 269.09 235.14 269.40 236.47 269.40C237.84 269.40 239.00 269.18 239.98 268.74C240.95 268.30 241.79 267.67 242.52 266.86L250.50 274.87C248.54 276.80 246.41 278.25 244.12 279.21C241.83 280.18 239.23 280.66 236.31 280.66Z"/><path fill-rule="nonzero" fill="#006e7d" d="M268.86 280.55C265.58 280.55 262.66 279.75 260.11 278.16C257.55 276.57 255.55 274.39 254.10 271.62C252.64 268.86 251.91 265.70 251.91 262.14C251.91 258.57 252.64 255.39 254.10 252.61C255.55 249.82 257.55 247.64 260.11 246.06C262.66 244.48 265.58 243.69 268.86 243.69C271.08 243.69 273.11 244.09 274.95 244.90C276.78 245.71 278.29 246.83 279.48 248.27C280.67 249.71 281.39 251.35 281.64 253.21L281.64 271.03C281.39 272.89 280.67 274.53 279.49 275.97C278.31 277.41 276.80 278.53 274.95 279.34C273.11 280.15 271.08 280.55 268.86 280.55ZM271.58 269.33C273.65 269.33 275.33 268.65 276.59 267.31C277.86 265.96 278.49 264.23 278.49 262.12C278.49 260.70 278.21 259.45 277.64 258.38C277.08 257.31 276.27 256.47 275.23 255.85C274.20 255.22 273.00 254.91 271.63 254.91C270.28 254.91 269.09 255.22 268.05 255.85C267.01 256.47 266.19 257.32 265.58 258.41C264.97 259.49 264.66 260.73 264.66 262.12C264.66 263.51 264.96 264.74 265.55 265.83C266.14 266.92 266.96 267.77 268.02 268.39C269.08 269.02 270.26 269.33 271.58 269.33ZM278.04 279.83L278.04 270.32L279.85 261.68L278.04 253.12L278.04 244.41L290.41 244.41L290.41 279.83L278.04 279.83Z"/><path fill-rule="nonzero" fill="#006e7d" d="M311.21 280.82C309.06 280.82 306.93 280.54 304.82 279.98C302.71 279.42 300.75 278.64 298.95 277.65C297.14 276.65 295.61 275.49 294.36 274.18L301.22 267.15C302.39 268.37 303.78 269.32 305.38 270.01C306.99 270.69 308.71 271.03 310.54 271.03C311.60 271.03 312.42 270.88 312.99 270.58C313.57 270.29 313.86 269.87 313.86 269.33C313.86 268.55 313.45 267.97 312.63 267.57C311.82 267.17 310.78 266.81 309.51 266.49C308.24 266.17 306.90 265.79 305.49 265.33C304.08 264.88 302.73 264.26 301.44 263.48C300.16 262.69 299.12 261.60 298.32 260.21C297.52 258.82 297.12 257.03 297.12 254.84C297.12 252.58 297.73 250.60 298.95 248.88C300.17 247.16 301.90 245.80 304.13 244.80C306.36 243.81 308.97 243.31 311.95 243.31C315.01 243.31 317.91 243.83 320.65 244.87C323.40 245.92 325.61 247.48 327.27 249.57L320.35 256.60C319.20 255.27 317.91 254.36 316.50 253.85C315.09 253.35 313.81 253.10 312.66 253.10C311.57 253.10 310.79 253.26 310.30 253.58C309.81 253.90 309.56 254.32 309.56 254.84C309.56 255.48 309.96 255.99 310.76 256.38C311.55 256.77 312.59 257.12 313.86 257.43C315.12 257.74 316.45 258.14 317.85 258.62C319.24 259.09 320.57 259.76 321.84 260.61C323.11 261.46 324.14 262.58 324.93 263.99C325.73 265.39 326.13 267.20 326.13 269.43C326.13 272.92 324.78 275.69 322.09 277.74C319.40 279.80 315.77 280.82 311.21 280.82Z"/><path fill-rule="nonzero" fill="#006e7d" d="M349.38 280.66C345.62 280.66 342.24 279.86 339.23 278.27C336.22 276.68 333.84 274.48 332.11 271.67C330.37 268.86 329.50 265.70 329.50 262.17C329.50 258.60 330.38 255.42 332.13 252.61C333.89 249.81 336.28 247.61 339.31 246.00C342.34 244.39 345.75 243.58 349.54 243.58C352.32 243.58 354.84 244.04 357.11 244.95C359.38 245.86 361.44 247.23 363.30 249.05L355.32 257.05C354.59 256.31 353.76 255.76 352.83 255.39C351.89 255.03 350.80 254.84 349.54 254.84C348.18 254.84 346.95 255.14 345.86 255.75C344.78 256.35 343.91 257.19 343.27 258.26C342.62 259.34 342.30 260.61 342.30 262.07C342.30 263.51 342.62 264.79 343.27 265.89C343.91 266.98 344.79 267.84 345.89 268.47C347.00 269.09 348.21 269.40 349.54 269.40C350.90 269.40 352.07 269.18 353.04 268.74C354.02 268.30 354.86 267.67 355.59 266.86L363.57 274.87C361.61 276.80 359.48 278.25 357.19 279.21C354.90 280.18 352.30 280.66 349.38 280.66Z"/><path fill-rule="nonzero" fill="#006e7d" d="M384.61 280.66C380.83 280.66 377.45 279.85 374.46 278.23C371.48 276.62 369.12 274.40 367.39 271.57C365.67 268.75 364.80 265.57 364.80 262.05C364.80 258.52 365.66 255.37 367.37 252.60C369.07 249.82 371.42 247.62 374.41 246.01C377.40 244.39 380.78 243.58 384.56 243.58C388.35 243.58 391.73 244.39 394.70 246.00C397.67 247.61 400.01 249.81 401.74 252.59C403.46 255.37 404.33 258.52 404.33 262.05C404.33 265.57 403.47 268.75 401.77 271.57C400.06 274.40 397.72 276.62 394.75 278.23C391.78 279.85 388.40 280.66 384.61 280.66ZM384.56 269.40C385.96 269.40 387.18 269.10 388.23 268.49C389.28 267.89 390.09 267.04 390.67 265.93C391.24 264.83 391.53 263.55 391.53 262.10C391.53 260.65 391.23 259.38 390.63 258.29C390.03 257.20 389.22 256.35 388.20 255.75C387.17 255.14 385.96 254.84 384.56 254.84C383.20 254.84 382.00 255.15 380.95 255.77C379.90 256.40 379.08 257.25 378.49 258.35C377.90 259.44 377.60 260.71 377.60 262.16C377.60 263.57 377.90 264.83 378.49 265.93C379.08 267.04 379.90 267.89 380.95 268.49C382.00 269.10 383.20 269.40 384.56 269.40Z"/></svg></div><button id="lang" type="button"></button></div>
+<section class="sheet" id="start" aria-labelledby="h1">
+  <h1 id="h1">Ruta Fresca</h1>
+  <ul id="how"></ul>
+  <button class="main" id="go" type="button" data-t="go"></button>
+  <button class="swap" type="button" data-t="swap" hidden></button>
+</section>
+<section class="sheet" id="paused" aria-labelledby="h2p" hidden>
+  <h2 id="h2p" data-t="paused"></h2>
+  <button class="main" id="resume" type="button" data-t="resume"></button>
+  <div class="row"><button id="again2" type="button" data-t="restart"></button><button id="sound" type="button"></button></div>
+  <button class="swap" type="button" data-t="swap" hidden></button>
+</section>
+<section class="sheet" id="over" aria-labelledby="h2o" hidden>
+  <h2 id="h2o" data-t="over"></h2>
+  <div class="nums"><div><b id="oS"></b><span data-t="points"></span></div><div><b id="oM"></b><span data-t="metres"></span></div><div><b id="oB"></b><span data-t="bubbles"></span></div></div>
+  <p id="best" role="status"></p>
+  <button class="main" id="again" type="button" data-t="again"></button>
+  <button class="swap" type="button" data-t="swap" hidden></button>
+  <p class="tag">Limpio hoy, Listo ya.</p>
+</section>
+<script>
+// ---------- Frescasco artwork (original vectors) ----------
+const SHAPES = {"p":"M-16.65 -53.99L-14.19 -49.87L8.73 -57.15C8.73 -57.15 15.57 -59.43 13.19 -69.86C11.23 -78.41 1.39 -79.86 -5.13 -77.71C-14.10 -74.75 -15.47 -66.09 -15.47 -66.09L-14.26 -65.32C-14.26 -65.32 -7.62 -73.01 -5.03 -67.65C-1.12 -59.55 -16.65 -53.99 -16.65 -53.99Z","n":"M-9.41 -75.52L-11.27 -79.12C-11.27 -79.12 1.97 -87.78 11.21 -79.51C18.43 -73.03 16.17 -63.05 11.68 -59.39C10.30 -57.67 8.71 -57.14 8.71 -57.14L-14.20 -49.87L-16.65 -53.98C-16.65 -53.98 -1.13 -59.54 -5.04 -67.63C-7.63 -72.99 -14.26 -65.30 -14.26 -65.30L-15.47 -66.07C-15.47 -66.07 -14.56 -71.79 -9.41 -75.52Z","b":"M11.66 -73.40C12.33 -72.39 12.84 -71.20 13.15 -69.84C15.54 -59.42 8.71 -57.14 8.71 -57.14L-14.20 -49.87L-16.65 -53.98C-16.65 -53.98 -1.13 -59.54 -5.04 -67.63C-7.63 -72.99 -14.26 -65.30 -14.26 -65.30L-15.47 -66.07C-15.47 -66.07 -14.10 -74.72 -5.15 -77.68C-5.07 -77.70 -4.99 -77.73 -4.91 -77.75C-5.57 -78.56 -5.97 -79.60 -5.97 -80.73C-5.97 -83.32 -3.86 -85.43 -1.27 -85.43C1.33 -85.43 3.43 -83.32 3.43 -80.73C3.43 -79.89 3.21 -79.10 2.82 -78.41C4.94 -78.14 7.00 -77.47 8.73 -76.32C4.83 -73.08 1.74 -67.07 4.47 -66.37C5.82 -66.02 7.84 -68.96 8.37 -69.68C9.67 -71.44 10.68 -72.58 11.66 -73.40Z","r":"M-9.59 -75.36C-10.32 -76.36 -10.75 -77.60 -10.75 -78.94L-10.75 -83.98L-6.48 -83.98L-6.48 -79.98L-2.20 -79.98L-2.20 -83.98L2.08 -83.98L2.08 -79.98L6.35 -79.98L6.35 -83.98L10.63 -83.98L10.63 -78.94C10.63 -77.73 10.27 -76.60 9.67 -75.65C11.34 -74.28 12.61 -72.37 13.19 -69.84C15.57 -59.42 8.74 -57.14 8.74 -57.14L-14.16 -49.87L-16.62 -53.98C-16.62 -53.98 -1.10 -59.54 -5.01 -67.63C-7.59 -72.99 -14.23 -65.30 -14.23 -65.30L-15.43 -66.07C-15.43 -66.07 -14.56 -71.63 -9.59 -75.36Z","q":"M-8.17 -76.32C-8.71 -77.11 -9.00 -78.05 -9.00 -79.02L-9.00 -79.02L-5.89 -81.08L-5.85 -81.08L-5.85 -84.77C-5.05 -84.77 -4.30 -84.52 -3.68 -84.11L-3.68 -86.93C-2.39 -86.93 -1.24 -86.31 -0.53 -85.34C0.18 -86.31 1.33 -86.93 2.62 -86.93L2.62 -84.11C3.24 -84.52 3.99 -84.77 4.79 -84.77L4.79 -81.08L4.83 -81.08L7.94 -79.02L7.94 -79.02C7.94 -78.31 7.79 -77.63 7.51 -77.03C10.21 -75.67 12.35 -73.36 13.15 -69.84C15.54 -59.42 8.70 -57.14 8.70 -57.14L-14.20 -49.87L-16.65 -53.98C-16.65 -53.98 -1.13 -59.54 -5.04 -67.63C-7.63 -72.99 -14.26 -65.30 -14.26 -65.30L-15.47 -66.07C-15.47 -66.07 -14.42 -72.68 -8.17 -76.32Z","k":"M-7.84 -76.51C-8.44 -77.33 -8.78 -78.34 -8.78 -79.37L-8.85 -79.37C-8.85 -79.37 -8.85 -79.38 -8.85 -79.38L-8.85 -85.37C-8.92 -88.34 -7.79 -91.94 -4.70 -92.11C-3.98 -92.14 -3.28 -91.98 -2.62 -91.67L-2.82 -92.83L-3.37 -93.35L-4.22 -96.35L-3.07 -97.17L-1.15 -97.17L-1.95 -98.31L-1.15 -98.72L0.46 -98.72L1.26 -98.31L0.46 -97.17L2.38 -97.17L3.53 -96.35L2.68 -93.35L2.10 -92.81L1.83 -91.62C2.52 -91.96 3.25 -92.15 4.01 -92.11C7.10 -91.94 8.23 -88.34 8.16 -85.37L8.16 -79.38C8.16 -79.38 8.16 -79.37 8.16 -79.37C8.16 -78.54 7.94 -77.73 7.54 -77.01C10.22 -75.65 12.35 -73.34 13.15 -69.84C15.54 -59.42 8.71 -57.14 8.71 -57.14L-14.20 -49.87L-16.65 -53.98C-16.65 -53.98 -1.13 -59.54 -5.04 -67.63C-7.63 -72.99 -14.26 -65.30 -14.26 -65.30L-15.47 -66.07C-15.47 -66.07 -14.39 -72.92 -7.84 -76.51ZM-0.52 -84.17C-1.52 -84.14 -2.52 -84.56 -2.95 -85.30C-3.91 -86.96 -1.55 -90.08 -3.99 -89.93C-5.54 -89.83 -5.86 -85.84 -5.31 -84.66C-4.91 -83.82 -2.68 -82.93 -0.35 -82.97C-0.35 -82.97 -0.35 -82.97 -0.35 -82.97C-0.33 -82.97 -0.32 -82.97 -0.31 -82.97C-0.31 -82.97 -0.31 -82.97 -0.31 -82.97C2.03 -82.93 4.22 -83.82 4.61 -84.66C5.17 -85.84 4.85 -89.83 3.30 -89.93C0.86 -90.08 3.22 -86.96 2.25 -85.30C1.84 -84.59 0.44 -84.17 -0.52 -84.17Z","body":"M13.93 -30.84C9.61 -33.36 6.33 -37.46 4.88 -42.36C4.71 -41.96 4.55 -41.56 4.40 -41.16C4.14 -40.43 3.92 -39.69 3.75 -38.93C3.44 -37.57 3.27 -36.16 3.27 -34.71C3.27 -31.31 4.17 -28.12 5.73 -25.36C9.14 -19.34 9.73 -13.71 9.94 -7.18C10.05 -3.85 9.94 0.00 9.94 0.00L-11.13 0.00L-11.13 -7.42C-11.21 -11.11 -9.82 -15.56 -5.99 -15.77C-3.45 -15.91 -1.15 -14.02 0.71 -11.56C2.58 -9.06 2.72 -7.25 0.60 -6.27C-0.98 -5.55 -3.08 -6.07 -3.82 -7.34C-5.01 -9.40 -2.09 -13.26 -5.11 -13.07C-7.02 -12.95 -7.43 -8.01 -6.74 -6.54C-6.25 -5.51 -4.90 -4.40 -2.01 -4.45C0.01 -4.48 3.23 -4.65 4.04 -6.14C5.13 -8.16 4.43 -9.49 3.12 -11.66C1.94 -13.62 0.44 -15.37 -1.35 -16.78C-2.58 -17.74 -3.59 -18.27 -4.76 -18.97C-6.39 -19.93 -8.75 -21.28 -9.91 -22.51C-11.43 -24.13 -12.60 -26.09 -13.27 -28.27C-13.56 -29.18 -13.75 -30.13 -13.85 -31.11C-13.90 -31.66 -13.92 -32.22 -13.93 -32.79C-13.93 -32.90 -13.93 -33.02 -13.92 -33.14L-13.93 -33.14C-13.89 -38.52 -11.89 -43.44 -8.62 -47.23C-8.11 -47.81 -7.57 -48.38 -7.01 -48.91C-6.38 -49.49 -5.72 -50.04 -5.03 -50.55C-4.58 -50.82 -4.14 -51.12 -3.73 -51.44C-2.48 -52.40 -1.41 -53.58 -0.56 -54.91C-0.36 -55.16 -0.20 -55.43 -0.08 -55.73C0.07 -56.10 0.15 -56.51 0.15 -56.93C0.15 -58.70 -1.29 -60.14 -3.06 -60.14C-4.24 -60.14 -5.27 -59.50 -5.83 -58.55C-5.89 -58.45 -5.94 -58.35 -5.99 -58.24C-6.90 -56.43 -7.41 -54.38 -7.41 -52.21C-7.41 -51.29 -12.64 -53.33 -11.68 -54.50C-9.65 -56.99 -8.27 -60.32 -8.19 -63.77C-8.13 -66.66 -8.65 -69.99 -11.13 -73.62C-8.61 -73.60 -7.16 -73.59 -4.91 -73.62C-4.86 -73.62 -4.80 -73.62 -4.74 -73.62C0.75 -73.62 5.48 -70.33 7.58 -65.61C8.33 -63.94 8.74 -62.08 8.74 -60.14C8.74 -58.24 8.35 -56.43 7.64 -54.79C6.35 -51.82 4.03 -49.40 1.12 -48.00L9.10 -48.00L13.93 -48.00L13.93 -30.84Z"};
+const SEAHORSE_F = 'M262.87 196.91L309.37 196.91L309.37 243.41C283.69 243.41 262.87 222.59 262.87 196.91Z M253.03 334.56C255.26 330.45 253.81 327.74 251.14 323.30C248.74 319.30 245.69 315.73 242.04 312.87C239.52 310.90 237.46 309.82 235.07 308.40C231.75 306.43 226.93 303.67 224.57 301.18C221.46 297.87 219.08 293.86 217.71 289.42C217.13 287.55 216.73 285.62 216.53 283.62C216.43 282.50 216.38 281.36 216.37 280.21C216.37 279.97 216.38 279.73 216.38 279.48L216.37 279.49C216.45 268.51 220.52 258.47 227.19 250.75C228.23 249.55 229.33 248.40 230.49 247.32C231.77 246.12 233.12 245.00 234.53 243.96C235.45 243.41 236.34 242.81 237.18 242.15C239.73 240.19 241.92 237.79 243.64 235.07C244.05 234.57 244.38 234.00 244.63 233.39C244.93 232.64 245.09 231.82 245.09 230.96C245.09 227.34 242.16 224.41 238.54 224.41C236.13 224.41 234.03 225.71 232.89 227.64C232.77 227.84 232.66 228.06 232.56 228.28C230.70 231.98 229.66 236.16 229.66 240.58C229.66 242.46 218.99 238.31 220.96 235.90C225.09 230.83 227.92 224.05 228.07 217.00C228.19 211.10 227.13 204.30 222.09 196.91C227.22 196.95 230.18 196.96 234.76 196.91C234.88 196.91 234.99 196.91 235.11 196.91C246.32 196.91 255.97 203.62 260.25 213.25C261.77 216.66 262.61 220.44 262.61 224.41C262.61 228.28 261.81 231.97 260.36 235.31C257.74 241.37 253.00 246.30 247.07 249.17L253.08 249.17L263.35 249.17L293.57 249.17L293.57 289.66C275.20 289.66 259.70 277.44 254.74 260.68C254.38 261.49 254.06 262.30 253.76 263.13C253.22 264.61 252.78 266.12 252.43 267.67C251.80 270.44 251.46 273.33 251.46 276.29C251.46 283.22 253.29 289.73 256.48 295.36C263.42 307.65 264.64 319.12 265.06 332.46C265.28 339.24 265.06 347.09 265.06 347.09L222.09 347.09L222.09 331.96C221.91 324.44 224.76 315.35 232.57 314.93C237.75 314.65 242.44 318.48 246.23 323.52C250.05 328.61 250.34 332.31 246.00 334.30C242.79 335.78 238.51 334.71 237.00 332.12C234.55 327.93 240.52 320.04 234.35 320.43C230.45 320.67 229.63 330.75 231.04 333.74C232.03 335.86 234.79 338.12 240.69 338.02C244.81 337.95 251.37 337.61 253.03 334.56Z'; // viewBox 216.37 196.91 93 150.19
+const C = { orange: '#d15a3a', teal: '#006e7d', blush: '#f2bcae', mist: '#b1cdd0', ink: '#141414', white: '#ffffff', bubble: '#008a9d', mud: '#54382b' };
+
+// ---------- Texts ----------
+const TEXT = {
+  es: { swap: 'Cambiar juego', go: 'Arrancar', paused: 'En pausa', resume: 'Seguir', restart: 'Empezar de nuevo', over: 'Tu casco pide una limpieza', points: 'puntos', metres: 'metros', bubbles: 'burbujas', again: 'Otra vuelta',
+    soundOn: 'Sonido: sí', soundOff: 'Sonido: no', other: 'English', pause: 'Pausa', lives: n => `Te quedan ${n} de 3`, foamBar: 'Burbujas',
+    how: ['Desliza a los lados para esquivar y hacia arriba para saltar.', 'Cada casco sucio que toques mancha el tuyo. Con tres, se acaba la ruta.', 'Junta 12 burbujas: limpian tu casco y todos los que toques.'],
+    newBest: '¡Nuevo récord!', best: n => `Tu récord: ${n} puntos`, close: '¡Por poco!', dirty: '¡Casco manchado!', foam: '¡Todo limpio!', jump: '¡Salta!' },
+  en: { swap: 'Change game', go: 'Ride', paused: 'Paused', resume: 'Keep riding', restart: 'Start again', over: 'Your helmet needs a clean', points: 'points', metres: 'metres', bubbles: 'bubbles', again: 'Ride again',
+    soundOn: 'Sound: on', soundOff: 'Sound: off', other: 'Español', pause: 'Pause', lives: n => `${n} of 3 left`, foamBar: 'Bubbles',
+    how: ['Swipe sideways to dodge and up to jump.', 'Every dirty helmet you touch stains yours. Three and the ride is over.', 'Collect 12 bubbles: they clean your helmet and every one you touch.'],
+    newBest: 'New best!', best: n => `Your best: ${n} points`, close: 'Close one!', dirty: 'Helmet stained!', foam: 'All clean!', jump: 'Jump!' }
+};
+const $ = id => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem('ruta-' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('ruta-' + k, v); } catch {} } };
+// Inside Frescasco games this page runs in a frame that is named, and told the language, by index.html.
+const inside = window.name === 'frescasco-ruta';
+const tell = m => inside && parent.postMessage({ ruta: m, lang }, '*');
+let lang = (inside && location.hash.slice(1)) || store.get('lang') || (/^en/i.test(navigator.language) ? 'en' : 'es');
+if (!TEXT[lang]) lang = 'es';
+let sound = store.get('sound') !== 'off';
+let best = +store.get('best') || 0;
+const T = () => TEXT[lang];
+const num = n => Math.round(n).toLocaleString(lang === 'es' ? 'es-ES' : 'en-GB');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- Ride rules ----------
+const LANE = 2.6, VIEW = 125, NEED = 12, JUMP = .64, FOAM = 6;
+const KINDS = ['p', 'n', 'b', 'r', 'q', 'k'];
+const rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)];
+let mode = 'start', g;
+
+function fresh() {
+  return { dist: 0, score: 0, v: 16, slow: 1, lane: 1, x: 0, from: 1, moved: 9, air: -1, queued: false, lean: 0, dirt: 0, safe: 0, meter: 0, foam: 0, mul: 1, clean: true,
+    got: 0, items: [], next: 45, gate: 500, t: 0, shake: 0, floats: [], drops: [], splats: [], free: 1, lastKind: '', taughtJump: false, end: 0 };
+}
+const laneX = l => (l - 1) * LANE;
+const cruise = d => 16 + 24 * (1 - Math.exp(-d / 2200));
+const gapTime = d => .88 + .6 * Math.exp(-d / 1500);
+
+// Every row leaves a free lane, or is low enough to jump.
+function spawn() {
+  const d = g.next, gap = cruise(d) * gapTime(d), put = o => g.items.push({ z: d, y: 0, ...o });
+  const late = Math.floor(d / 1000) % 2, helmet = (lane, tall) => put({ type: 'helmet', lane, tall, kind: pick(KINDS), top: pick(KINDS), color: late ? 'teal' : 'orange', flip: rnd(2) });
+  const options = ['one', 'one'];
+  if (d > 220) options.push('two', 'two');
+  if (d > 420 && g.lastKind !== 'pack') options.push('pack');
+  if (d > 600 && g.lastKind !== 'wall') options.push('wall');
+  if (d > 900) options.push('tall', 'tall');
+  let kind = pick(options);
+  if (d > 600 && !g.taughtJump) { kind = 'wall'; g.taughtJump = true; put({ type: 'sign' }); }
+  g.lastKind = kind;
+  if (kind === 'pack') { // slower riders to overtake; the next row waits until they are behind you
+    const n = 3 + rnd(3), step = gap * .72; let l = rnd(3);
+    for (let i = 0; i < n; i++) { l = (l + 1 + rnd(2)) % 3; g.items.push({ type: 'rival', z: d + i * step, lane: l, y: 0, skin: rnd(3), speed: .35 }); }
+    const last = d + (n - 1) * step, meet = g.dist + (last - g.dist) / .65;
+    for (let i = 0; i < 2; i++) bubbles(d + 12 + i * 38, rnd(3), 5);
+    g.next = meet + gap; return;
+  }
+  if (kind === 'wall') {
+    [0, 1, 2].forEach(l => helmet(l, false));
+    const l = rnd(3), half = cruise(d) * JUMP / 2;
+    for (let i = -2; i <= 2; i++) g.items.push({ type: 'bubble', z: d + i * half * .36, lane: l, y: 2.2 * Math.cos(i * .5) });
+    g.free = l;
+  } else {
+    const free = rnd(3), others = [0, 1, 2].filter(l => l !== free);
+    if (kind === 'one') helmet(pick(others), d > 700 && Math.random() < .3);
+    else others.forEach(l => helmet(l, kind === 'tall' || Math.random() < .25));
+    g.free = free;
+  }
+  if (Math.random() < .68) bubbles(d + gap * .3, kind === 'wall' ? rnd(3) : g.free, 4);
+  g.next = d + gap;
+}
+function bubbles(z, lane, n) { for (let i = 0; i < n; i++) g.items.push({ type: 'bubble', z: z + i * 2.6, lane, y: 0 }); }
+
+function steer(dir) {
+  if (mode !== 'ride') return;
+  const l = Math.max(0, Math.min(2, g.lane + dir));
+  if (l !== g.lane) { g.from = g.lane; g.lane = l; g.moved = 0; tone(300, 360, .05, .03); }
+}
+function jump() {
+  if (mode !== 'ride') return;
+  if (g.air < 0) { g.air = 0; tone(260, 620, .16, .07); } else if (g.air > JUMP * .6) g.queued = true;
+}
+const height = () => g.air < 0 ? 0 : Math.sin(Math.PI * g.air / JUMP);
+function say(text, big) { g.floats.push({ text, big, t: 0 }); if (g.floats.length > 4) g.floats.shift(); }
+function gain(n, text) { g.score += n * g.mul; say((text ? text + ' ' : '') + '+' + n * g.mul); }
+function burst(n, color) { if (!calm) for (let i = 0; i < n; i++) g.drops.push({ x: g.x, y: 1.4, vx: (Math.random() - .5) * 9, vy: 2 + Math.random() * 6, r: .08 + Math.random() * .2, t: 0, color }); }
+
+function touch(o) {
+  if (g.foam > 0) {
+    o.cleaned = true; o.gone = 0; o.dir = Math.random() < .5 ? -1 : 1; gain(50); burst(12, 'bubble'); tone(700, 1200, .12, .08); return;
+  }
+  if (g.safe > 0) return;
+  g.dirt++; g.safe = 1.7; g.slow = .5; g.shake = calm ? 0 : .4; g.mul = 1; g.clean = false; burst(14, 'mud'); thud();
+  try { navigator.vibrate && navigator.vibrate(60); } catch {}
+  for (let i = 0; i < 5; i++) g.splats.push({ x: i % 2 ? Math.random() * .1 : .9 + Math.random() * .1, y: .2 + i * .15, r: .04 + Math.random() * .05, s: rnd(1e6), t: 0 });
+  if (g.dirt >= 3) { mode = 'crash'; g.end = 0; } else say(T().dirty, true);
+}
+
+function step(dt) {
+  g.t += dt;
+  const riding = mode === 'ride';
+  if (mode === 'crash') { g.end += dt; g.slow = Math.max(0, .5 - g.end * .5); if (g.end > 1.15) return finish(); }
+  else g.slow += (1 - g.slow) * Math.min(1, dt * 1.6);
+  g.v = cruise(g.dist) * g.slow * (g.foam > 0 ? 1.18 : 1);
+  const move = g.v * dt; g.dist += move;
+  if (riding) g.score += move * g.mul;
+  g.moved += dt; g.safe = Math.max(0, g.safe - dt); g.shake = Math.max(0, g.shake - dt); g.foam = Math.max(0, g.foam - dt);
+  const dx = laneX(g.lane) - g.x; g.x += dx * Math.min(1, dt * 17);
+  g.lean += (Math.max(-1, Math.min(1, dx / 1.6)) - g.lean) * Math.min(1, dt * 14);
+  if (g.air >= 0) { g.air += dt; if (g.air >= JUMP) { g.air = g.queued ? 0 : -1; g.queued = false; } }
+  while (g.next < g.dist + VIEW) spawn();
+  for (const o of g.items) {
+    const before = o.z - (g.dist - move);
+    if (o.speed) o.z += g.v * o.speed * dt;
+    if (o.gone !== undefined) { o.gone += dt; continue; }
+    const now = o.z - g.dist;
+    if (!riding || o.done || now > 0 || before < -3) continue;
+    o.done = true;
+    const near = Math.abs(g.x - laneX(o.lane));
+    if (o.type === 'bubble') {
+      if (near < 1.3 && Math.abs(o.y - height() * 2.2) < 1.5) {
+        o.gone = 9; g.got++; gain(10); tone(620 + g.meter * 45, 980 + g.meter * 45, .07, .06);
+        if (g.foam <= 0 && ++g.meter >= NEED) { g.meter = 0; g.foam = FOAM; g.dirt = Math.max(0, g.dirt - 1); say(T().foam, true); burst(20, 'bubble'); [520, 660, 880].forEach((f, i) => tone(f, f, .16, .07, i * .09)); }
+      }
+    } else if (o.type === 'helmet') {
+      if (near < 1.25 && (o.tall || height() < .36)) touch(o);
+      else if (near >= 1.25 && g.from === o.lane && g.moved < .36) gain(20, T().close);
+    } else if (o.type === 'rival') { if (near < 1.25) touch(o); else gain(25); }
+  }
+  g.items = g.items.filter(o => o.z > g.dist - 7 && !(o.gone > 1));
+  if (riding && g.dist >= g.gate) { if (g.clean) g.mul = Math.min(5, g.mul + 1); g.clean = true; gain(100, num(g.gate) + ' m'); g.gate += 500; [440, 660].forEach((f, i) => tone(f, f, .14, .06, i * .1)); }
+  for (const f of g.floats) f.t += dt; g.floats = g.floats.filter(f => f.t < (f.big ? 1.5 : .8));
+  for (const p of g.drops) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 14 * dt; } g.drops = g.drops.filter(p => p.t < .8);
+  for (const s of g.splats) s.t += dt; g.splats = g.splats.filter(s => s.t < 1.5);
+}
+
+// ---------- Sound: short effects only ----------
+let ac;
+function wake() { if (!sound) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch {} }
+function tone(a, b, len, vol, wait = 0, type = 'sine') {
+  if (!sound || !ac) return;
+  const t = ac.currentTime + wait, o = ac.createOscillator(), v = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + len);
+  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.0001, t + len + .05);
+  o.connect(v).connect(ac.destination); o.start(t); o.stop(t + len + .06);
+}
+function thud() { tone(170, 45, .28, .22, 0, 'triangle'); tone(90, 40, .2, .12, .04, 'square'); }
+
+// ---------- Sprites ----------
+const PATH = Object.fromEntries(Object.entries(SHAPES).map(([k, d]) => [k, new Path2D(d)]));
+const FPATH = new Path2D(SEAHORSE_F);
+const WORD = [...document.querySelectorAll('.plate path')].map(p => [new Path2D(p.getAttribute('d')), p.getAttribute('fill')]);
+const cache = {};
+// A sprite is w x h units with its origin at the bottom centre.
+function sprite(key, w, h, res, draw) {
+  if (cache[key]) return cache[key];
+  const el = document.createElement('canvas'); el.width = w * res; el.height = h * res;
+  const c = el.getContext('2d'); c.scale(res, res); c.translate(w / 2, h); c.lineJoin = c.lineCap = 'round'; draw(c);
+  return cache[key] = { el, w, h };
+}
+function seeded(s) { return () => (s = (s * 16807 + 11) % 2147483647) / 2147483647; }
+function blob(c, x, y, r, seed) {
+  const q = seeded(seed + 7); c.beginPath(); c.arc(x, y, r, 0, 7);
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + q(), d = r * (.85 + q() * .5), s = r * (.2 + q() * .25); c.moveTo(x + Math.cos(a) * d + s, y + Math.sin(a) * d); c.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, s, 0, 7); }
+  c.fill();
+}
+const helmet = (kind, color, dirty) => sprite(`h${kind}${color}${dirty}`, 46, 62, 5, c => {
+  c.translate(1.5, 47); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke(PATH[kind]); c.fillStyle = C[color]; c.fill(PATH[kind], 'evenodd');
+  if (!dirty) { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(5, -72, 2, 4.4, -.6, 0, 7); c.fill(); return; }
+  c.save(); c.clip(PATH[kind], 'evenodd'); c.fillStyle = C.mud;
+  blob(c, 8, -74, 5, 3); blob(c, -9, -73, 3.4, 9); blob(c, 2, -60, 4.6, 21); blob(c, -2, -79, 2.6, 5); blob(c, -12, -53, 3, 8);
+  c.fillRect(6.5, -74, 2.6, 14); c.fillRect(10.5, -72, 1.9, 8); c.restore();
+  c.fillStyle = C.mud; c.beginPath(); c.ellipse(-2, -49.5, 17, 2.2, 0, 0, 7); c.fill();
+});
+const wave = color => sprite('w' + color, 34, 30, 3, c => { c.translate(1.5, 50); c.fillStyle = color; c.fill(PATH.p); });
+const bubbleSprite = () => sprite('bub', 24, 24, 5, c => {
+  c.translate(0, -12); c.fillStyle = C.bubble; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 10, 0, 7); c.fill(); c.stroke();
+  c.strokeStyle = '#fff'; c.lineWidth = 2.2; c.beginPath(); c.arc(0, 0, 6, 3.4, 4.6); c.stroke();
+});
+const fan = (kind, flip, swap) => sprite('fan' + kind + flip + swap, 46, 104, 3, c => {
+  if (flip) c.scale(-1, 1); c.translate(0, -2);
+  c.fillStyle = swap ? C.teal : C.orange; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(PATH.body); c.stroke(PATH[kind]); c.fill(PATH.body, 'evenodd'); c.fillStyle = swap ? C.orange : C.teal; c.fill(PATH[kind], 'evenodd');
+});
+const machine = () => sprite('machine', 120, 214, 2.5, c => {
+  c.fillStyle = '#d9dcdc'; c.fillRect(-56, -210, 112, 210); c.fillStyle = '#a9b0b1'; c.fillRect(-56, -12, 112, 12);
+  c.fillStyle = '#fff'; c.fillRect(-50, -204, 100, 22);
+  c.save(); c.translate(-44, -200); c.scale(88 / 326.77, 88 / 326.77); c.translate(-77.56, -228.23); for (const [p, f] of WORD) { c.fillStyle = f; c.fill(p, 'evenodd'); } c.restore();
+  for (let i = 0; i < 6; i++) {
+    const x = i % 2 ? 2 : -50, y = -176 + (i >> 1) * 52; c.fillStyle = C.ink; c.fillRect(x, y, 48, 48);
+    const warm = (i % 2) === ((i >> 1) % 2); c.fillStyle = warm ? C.blush : C.mist; c.fillRect(x + 3, y + 3, 42, 42);
+    if (i === 5) continue;
+    c.save(); c.beginPath(); c.rect(x + 3, y + 3, 42, 42); c.clip(); c.translate(x + 25, y + 45); c.scale(.8, .8); c.translate(0, 50); c.fillStyle = warm ? C.orange : C.teal; c.fill(PATH[KINDS[i]], 'evenodd'); c.restore();
+  }
+});
+const SKINS = [{ hat: C.orange, top: C.teal, bike: C.blush }, { hat: C.white, top: C.orange, bike: C.teal }, { hat: C.blush, top: '#3b5a60', bike: C.orange }];
+// The rider seen from behind, like the biker on page 2 of the guidelines.
+function rider(skin, dirt) {
+  const s = skin < 0 ? { hat: C.teal, top: C.ink, bike: C.orange } : SKINS[skin];
+  return sprite(`r${skin}${dirt}`, 140, 212, 3, c => {
+    const line = (w, col, ...p) => { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); };
+    const box = (x, y, w, h, r, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+    const both = f => { f(-1); f(1); };
+    const pants = '#2c3c40', metal = '#dfe8e8';
+    both(d => { line(6, '#3c4a4d', [0, -112], [d * 50, -116]); line(3, '#3c4a4d', [d * 47, -116], [d * 54, -138]); c.fillStyle = '#3c4a4d'; c.beginPath(); c.ellipse(d * 57, -142, 10, 7, d * .2, 0, 7); c.fill(); c.fillStyle = C.mist; c.beginPath(); c.ellipse(d * 57, -142, 7, 4.5, d * .2, 0, 7); c.fill(); });
+    box(-12, -66, 24, 66, 9, C.ink); for (let y = -8; y > -50; y -= 8) line(2, '#56666a', [-7, y], [0, y - 4], [7, y]);
+    both(d => { line(13, metal, [d * 25, -50], [d * 27, -24]); c.fillStyle = C.ink; c.beginPath(); c.arc(d * 27, -22, 4.2, 0, 7); c.fill(); });
+    both(d => { line(21, pants, [d * 14, -92], [d * 38, -76], [d * 37, -46]); line(17, C.ink, [d * 37, -40], [d * 38, -30]); line(6, metal, [d * 30, -25], [d * 48, -25]); });
+    c.fillStyle = s.bike; c.beginPath(); c.moveTo(-24, -98); c.quadraticCurveTo(0, -106, 24, -98); c.lineTo(15, -52); c.quadraticCurveTo(0, -46, -15, -52); c.closePath(); c.fill();
+    box(-11, -82, 22, 9, 4.5, C.white); box(-9, -80.5, 18, 6, 3, skin < 0 ? '#e0301e' : C.orange); box(-9, -68, 18, 11, 2, C.white);
+    both(d => { c.fillStyle = '#ffb43a'; c.beginPath(); c.arc(d * 22, -72, 4.4, 0, 7); c.fill(); });
+    both(d => { line(18, s.top, [d * 25, -144], [d * 47, -130], [d * 48, -119]); line(12, C.ink, [d * 48, -116], [d * 49, -114]); });
+    c.fillStyle = s.top; c.beginPath(); c.moveTo(-20, -158); c.quadraticCurveTo(0, -164, 20, -158); c.quadraticCurveTo(37, -152, 34, -138); c.lineTo(25, -94); c.quadraticCurveTo(0, -88, -25, -94); c.lineTo(-34, -138); c.quadraticCurveTo(-37, -152, -20, -158); c.fill();
+    if (skin < 0) {
+      c.save(); c.translate(-11.5, -147); c.scale(.25, .25); c.translate(-216.37, -196.91); c.fillStyle = '#fff'; c.fill(FPATH, 'evenodd'); c.restore();
+      for (let i = 0; i < 12; i++) if ((i + (i / 6 | 0)) % 2) { c.fillStyle = '#fff'; c.fillRect(-15 + (i % 6) * 5, -105 + (i / 6 | 0) * 5, 5, 5); }
+    }
+    box(-12, -166, 24, 10, 5, '#3c4a4d');
+    const dome = new Path2D(); dome.moveTo(-21, -164); dome.bezierCurveTo(-31, -184, -24, -208, 0, -208); dome.bezierCurveTo(24, -208, 31, -184, 21, -164); dome.quadraticCurveTo(0, -157, -21, -164); dome.closePath();
+    c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke(dome); c.fillStyle = s.hat; c.fill(dome);
+    c.save(); c.clip(dome); c.fillStyle = skin < 0 ? C.orange : C.ink; c.fillRect(-5, -210, 10, 40); c.fillStyle = C.ink; c.fillRect(-32, -170, 64, 14);
+    c.fillStyle = '#fff'; c.beginPath(); c.ellipse(-16, -192, 2.6, 7, .5, 0, 7); c.fill();
+    c.fillStyle = C.mud; if (dirt > 0) { blob(c, 13, -193, 7, 4); c.fillRect(11, -193, 4, 18); } if (dirt > 1) { blob(c, -13, -182, 8, 12); blob(c, 1, -204, 5, 6); } if (dirt > 2) { blob(c, 0, -186, 13, 31); blob(c, 17, -176, 7, 2); }
+    c.restore();
+  });
+}
+
+// ---------- Scenery: each kilometre changes the palette ----------
+const SKY = [
+  { sky: '#f2bcae', sun: '#ffffff', hill: '#d15a3a', sea: '#006e7d', wave: '#2a8b97', a: '#ffffff', b: '#b1cdd0', curb: '#d15a3a' },
+  { sky: '#b1cdd0', sun: '#d15a3a', hill: '#006e7d', sea: '#d15a3a', wave: '#e07f63', a: '#ffffff', b: '#f2bcae', curb: '#006e7d' },
+  { sky: '#0a2b31', sun: '#f2bcae', hill: '#006e7d', sea: '#04434d', wave: '#0f6470', a: '#c4dadc', b: '#8fb5ba', curb: '#f2bcae' }
+].map(s => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16))])));
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const rgb = a => `rgb(${a})`;
+
+const cv = $('c'), x2 = cv.getContext('2d');
+let W = 0, H = 0, unit = 1, hy = 0, gh = 0;
+const D = 9;
+function size() {
+  const r = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * r; cv.height = H * r; x2.setTransform(r, 0, 0, r, 0, 0);
+}
+function frame() {
+  const c = x2, low = mode === 'start' || mode === 'over', lift = low && W < 760 ? .26 : 0;
+  hy = H * (.32 - lift * .32); gh = H * (.49 - lift); unit = Math.min(W / 8.3, H * (low && W < 760 ? .05 : .08));
+  const km = g.dist / 1000, i = Math.floor(km), t = Math.max(0, (km - i - .93) / .07), A = SKY[i % 3], B = SKY[(i + 1) % 3], pal = {};
+  for (const k in A) pal[k] = mix(A[k], B[k], t);
+  const night = (i % 3 === 2 && t < .5) || (i % 3 === 1 && t >= .5); $('hud').classList.toggle('night', night);
+  const bend = .0042 * Math.sin(g.dist / 190) * (calm ? .4 : 1), cam = g.x * .3, cx = W / 2;
+  const P = (X, dz, Y = 0) => { const s = unit * D / (D + dz); return [cx + (X - cam + bend * dz * Math.abs(dz)) * s, hy + gh * D / (D + dz) - Y * s, s]; };
+  const put = (sp, X, dz, Y, width, o = {}) => {
+    const [x, y, s] = P(X, dz, Y), k = s * width / sp.w; c.save(); c.translate(x, y); if (o.rot) c.rotate(o.rot); c.scale(o.flip ? -k : k, k * (o.sy || 1)); if (o.alpha !== undefined) c.globalAlpha = o.alpha; c.drawImage(sp.el, -sp.w / 2, -sp.h, sp.w, sp.h); c.restore();
+  };
+  const shade = (X, dz, w, a = .22) => { const [x, y, s] = P(X, dz); c.fillStyle = `rgba(20,20,20,${a})`; c.beginPath(); c.ellipse(x, y, w * s, w * s * .22, 0, 0, 7); c.fill(); };
+
+  c.save(); if (g.shake > 0) c.translate((Math.random() - .5) * 22 * g.shake, (Math.random() - .5) * 22 * g.shake);
+  c.fillStyle = rgb(pal.sky); c.fillRect(-20, -20, W + 40, H + 40);
+  const drift = -bend * 26000 * .8, R = Math.min(W * .27, H * .17);
+  c.fillStyle = rgb(pal.sun); c.beginPath(); c.arc(cx + drift * .5 + W * .12, hy - R * .25, R, 0, 7); c.fill();
+  c.fillStyle = rgb(pal.hill); const hw = Math.min(210, Math.max(120, W * .3)); // wave-shaped hills, from the brand pattern
+  for (let n = -3; n < W / hw + 3; n++) { c.save(); c.translate(n * hw + drift * 1.2 - (cam * 6), hy + hw * .14); c.scale(hw / 30, hw / 30 * (n % 2 ? .62 : .8)); c.translate(1.5, 50); c.fill(PATH.p); c.restore(); }
+  c.fillStyle = rgb(pal.sea); c.fillRect(-20, hy, W + 40, H);
+  // sea
+  const w = wave(rgb(pal.wave)), reach = Math.ceil((W / unit / 2 + 6) / 3.4);
+  const firstRow = Math.floor((g.dist - 3) / 5), rows = Math.ceil(VIEW * .62 / 5);
+  for (let r = firstRow + rows; r >= firstRow; r--) {
+    const dz = r * 5 - g.dist, bob = calm ? 0 : Math.sin(g.t * 2 + r) * .25, many = Math.min(14, Math.ceil(reach * (D + dz) / D));
+    for (let n = 0; n < many; n++) for (const side of [-1, 1]) put(w, side * (6.6 + n * 3.5 + (r % 2 ? 1.7 : 0)) + bob, dz, -.3, 2.9);
+  }
+  // road
+  const TL = 4, half = LANE * 1.5, r0 = Math.floor((g.dist - 5) / TL), avg = mix(pal.a, pal.b, .5);
+  const quad = (xa, xb, za, zb, col) => { const a = P(xa, za), b = P(xb, za), d = P(xb, zb), e = P(xa, zb); c.fillStyle = col; c.beginPath(); c.moveTo(a[0], a[1] + .6); c.lineTo(b[0], b[1] + .6); c.lineTo(d[0], d[1]); c.lineTo(e[0], e[1]); c.fill(); };
+  for (let r = r0 + 34; r >= r0; r--) {
+    const za = r * TL - g.dist, zb = za + TL, far = Math.max(0, Math.min(.75, (za - 25) / 90));
+    quad(-half - .5, half + .5, za, zb, r % 2 ? rgb(pal.curb) : '#fff'); quad(-half, half, za, zb, rgb(mix(pal.a, avg, far)));
+    for (let l = 0; l < 3; l++) if ((l + r) % 2) quad(-half + l * LANE, -half + (l + 1) * LANE, za, zb, rgb(mix(pal.b, avg, far)));
+  }
+  // everything that stands up, far to near
+  const list = [];
+  for (const o of g.items) { const dz = o.z - g.dist; if (dz < VIEW && dz > -6) list.push([dz, () => drawItem(o, dz)]); }
+  for (let n = Math.floor((g.dist - 6) / 28); n * 28 < g.dist + VIEW; n++) if (n > 0) {
+    const dz = n * 28 - g.dist, side = n % 2 ? 1 : -1; if (dz < -6) continue;
+    list.push([dz, () => n % 5 === 0 ? put(machine(), side * 7.4, dz, 0, 3.8) : put(fan(KINDS[n % 6], side > 0 ? 0 : 1, Math.floor(n * 28 / 1000) % 3 === 1), side * 6.1, dz, calm ? 0 : Math.abs(Math.sin(g.t * 5 + n)) * .5, 2.1)]);
+  }
+  for (let m = Math.max(500, Math.floor(g.dist / 500) * 500); m < g.dist + VIEW; m += 500) if (m > g.dist - 5) list.push([m - g.dist + .01, () => gate(m)]);
+  list.push([0, me]);
+  list.sort((a, b) => b[0] - a[0]).forEach(e => e[1]());
+  c.restore();
+
+  function drawItem(o, dz) {
+    const X = laneX(o.lane), fly = o.cleaned ? o.gone : 0;
+    if (o.type === 'bubble') { if (o.gone) return; if (!o.y) shade(X, dz, .4, .16); put(bubbleSprite(), X, dz, .5 + o.y + (calm ? 0 : Math.sin(g.t * 5 + o.z) * .12), 1.05); return; }
+    if (o.type === 'sign') return;
+    if (!fly) shade(X, dz, 1.05);
+    const fx = fly * 11 * (o.dir || 0), fy = fly * 9, ro = fly * 5 * (o.dir || 0);
+    if (o.type === 'rival') return put(rider(o.skin, 0), X + fx, dz, fy, 2.35, { rot: ro + (calm ? 0 : Math.sin(g.t * 3 + o.z * .01) * .02) });
+    const dirty = !o.cleaned;
+    put(helmet(o.kind, o.color, dirty), X + fx, dz, fy, 2.15, { flip: o.flip, rot: ro });
+    if (o.tall) put(helmet(o.top, o.color, dirty), X + fx * 1.3, dz, 1.45 + fy * 1.2, 2.0, { flip: !o.flip, rot: ro });
+  }
+  function gate(m) {
+    const dz = m - g.dist, top = 7.4, L = P(-half - .9, dz), Rr = P(half + .9, dz), s = L[2], y = L[1] - top * s, bar = 1.5 * s;
+    c.fillStyle = C.ink; c.fillRect(L[0] - .14 * s, y, .28 * s, top * s); c.fillRect(Rr[0] - .14 * s, y, .28 * s, top * s);
+    const n = 16, cw = (Rr[0] - L[0]) / n; c.fillStyle = '#fff'; c.fillRect(L[0], y, Rr[0] - L[0], bar); c.fillStyle = C.ink;
+    for (let q = 0; q < n * 2; q++) if ((q + (q / n | 0)) % 2) c.fillRect(L[0] + (q % n) * cw, y + (q / n | 0) * bar / 2, cw + .4, bar / 2);
+    const mid = (L[0] + Rr[0]) / 2; c.fillStyle = C.orange; c.fillRect(mid - 2.8 * s, y - .25 * s, 5.6 * s, bar + .5 * s);
+    c.fillStyle = C.ink; c.font = `800 ${1.25 * s}px Outfit,Arial,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(num(m) + ' m', mid, y + bar / 2 + .05 * s);
+  }
+  function me() {
+    const up = height() * 2.2, fall = mode === 'crash' ? Math.min(1.35, g.end * 3) : 0;
+    shade(g.x, 0, 1.15 - up * .2, .3);
+    const blink = g.safe > 0 && mode === 'ride' && !calm && Math.floor(g.t * 12) % 2;
+    put(rider(-1, Math.min(3, g.dirt)), g.x, 0, up + (calm || up ? 0 : Math.sin(g.t * 38) * .025), 2.6, { rot: g.lean * .24 + fall, alpha: blink ? .45 : 1 });
+    if (g.foam > 0) { const n = 11; for (let q = 0; q < n; q++) { const a = q / n * 6.283 + (calm ? 0 : g.t * 2.4), fade = Math.min(1, g.foam * 1.5); put(bubbleSprite(), g.x + Math.cos(a) * 1.5, -.01, up + 1.45 + Math.sin(a) * 1.8, .45 + (q % 3) * .22, { alpha: fade }); } }
+    for (const p of g.drops) { const [x, y, s] = P(p.x, 0, p.y); c.globalAlpha = 1 - p.t / .8; c.fillStyle = C[p.color]; c.beginPath(); c.arc(x, y, p.r * s, 0, 7); c.fill(); c.globalAlpha = 1; }
+  }
+  // the first wall gets a jump hint
+  if (mode === 'ride') for (const o of g.items) if (o.type === 'sign') { const dz = o.z - g.dist; if (dz > 0 && dz < g.v * 1.5) label(T().jump, W / 2, hy + 10, 52, 1, 'serif'); }
+  for (const s of g.splats) { c.globalAlpha = Math.min(1, (1.5 - s.t) * 1.6) * .9; c.fillStyle = C.mud; blob(c, s.x * W, s.y * H + s.t * s.t * 40, s.r * Math.min(W, 600), s.s); } c.globalAlpha = 1;
+  const at = P(g.x, 0, 4.9); let small = 0;
+  for (const f of g.floats) f.big ? label(f.text, W / 2, H * .27 - f.t * 12, 46, Math.min(1, (1.5 - f.t) * 3), 'serif') : label(f.text, Math.max(70, Math.min(W - 70, at[0])), at[1] - f.t * 50 - (small++) * 4, 22, Math.min(1, (.8 - f.t) * 4));
+  function label(s, x, y, px, a, serif) {
+    c.globalAlpha = a; c.font = serif ? `400 ${Math.min(px, W / 7.5)}px 'Instrument Serif',Georgia,serif` : `800 ${px}px Outfit,Arial,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    c.lineWidth = serif ? 10 : 6; c.strokeStyle = '#fff'; c.strokeText(s, x, y); c.fillStyle = C.ink; c.fillText(s, x, y); c.globalAlpha = 1;
+  }
+}
+
+// ---------- Screen around the ride ----------
+const shown = {};
+function set(id, v) { if (shown[id] !== v) { shown[id] = v; $(id).textContent = v; } }
+const icon = (dirty, k = 'p') => `<svg viewBox="-20 -82 38 34" aria-hidden="true"><path d="${SHAPES[k]}" fill="${dirty ? C.mud : C.teal}" stroke="#fff" stroke-width="3" paint-order="stroke"/></svg>`;
+function hud() {
+  set('score', num(Math.floor(g.score))); set('met', num(Math.floor(g.dist)) + ' m'); set('mul', '×' + g.mul); $('mul').hidden = g.mul < 2;
+  const key = g.dirt + lang; if (shown.lives !== key) { shown.lives = key; $('lives').innerHTML = [2, 1, 0].map(i => icon(i < g.dirt)).join(''); $('lives').setAttribute('aria-label', T().lives(3 - g.dirt)); }
+  $('foam').firstElementChild.style.transform = `scaleX(${g.foam > 0 ? g.foam / FOAM : g.meter / NEED})`;
+}
+function words() {
+  document.documentElement.lang = lang; document.querySelectorAll('[data-t]').forEach(e => e.textContent = T()[e.dataset.t]);
+  $('lang').textContent = T().other; $('sound').textContent = sound ? T().soundOn : T().soundOff; $('pause').setAttribute('aria-label', T().pause); $('foam').setAttribute('aria-label', T().foamBar);
+  const art = [`<svg viewBox="0 0 40 34" aria-hidden="true"><path d="M11 11 4 18l7 7M29 11l7 7-7 7M4 18h32M14 9l6-6 6 6M20 3v15" fill="none" stroke="${C.teal}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`, icon(true, 'n'),
+    `<svg viewBox="0 0 40 34" aria-hidden="true"><g fill="${C.bubble}"><circle cx="15" cy="15" r="12"/><circle cx="32" cy="10" r="6"/><circle cx="31" cy="26" r="7"/></g></svg>`];
+  $('how').innerHTML = T().how.map((s, i) => `<li>${art[i]}<span>${s}</span></li>`).join('');
+  if (mode === 'over') result();
+}
+let fresher = false;
+let ended = {};
+function result() { $('oS').textContent = num(ended.s); $('oM').textContent = num(ended.m); $('oB').textContent = num(ended.b); $('best').textContent = fresher ? T().newBest : T().best(num(best)); }
+function show(m) {
+  mode = m; $('start').hidden = m !== 'start'; $('paused').hidden = m !== 'paused'; $('over').hidden = m !== 'over'; $('hud').hidden = m === 'start' || m === 'over'; $('pause').hidden = m !== 'ride'; $('top').hidden = m === 'ride';
+  if (m === 'paused') { $('hud').hidden = true; $('resume').focus({ preventScroll: true }); } if (m === 'over') $('again').focus({ preventScroll: true }); if (m === 'ride') cv.focus({ preventScroll: true });
+}
+function ride() { wake(); g = fresh(); show('ride'); hud(); }
+function finish() {
+  const s = Math.floor(g.score); ended = { s, m: Math.floor(g.dist), b: g.got }; fresher = s > best; if (fresher) { best = s; store.set('best', s); }
+  g.floats = []; g.splats = []; g.items = []; show('over'); result();
+}
+function pause() { if (mode === 'ride') show('paused'); }
+
+$('go').onclick = $('again').onclick = $('again2').onclick = ride;
+$('resume').onclick = () => { wake(); show('ride'); g.safe = Math.max(g.safe, 1); };
+$('pause').onclick = pause;
+$('lang').onclick = () => { lang = lang === 'es' ? 'en' : 'es'; store.set('lang', lang); words(); tell('lang'); };
+$('sound').onclick = () => { sound = !sound; store.set('sound', sound ? 'on' : 'off'); wake(); words(); };
+document.addEventListener('visibilitychange', () => document.hidden && pause()); addEventListener('blur', pause);
+addEventListener('resize', size);
+document.querySelectorAll('.swap').forEach(b => { b.hidden = !inside; b.onclick = () => tell('leave'); });
+
+// A swipe acts as soon as it is clear; a plain tap steers to that side.
+let hold = null;
+cv.addEventListener('pointerdown', e => { hold = { id: e.pointerId, x: e.clientX, y: e.clientY, used: false }; try { cv.setPointerCapture(e.pointerId); } catch {} });
+cv.addEventListener('pointermove', e => {
+  if (!hold || hold.done || e.pointerId !== hold.id) return; const dx = e.clientX - hold.x, dy = e.clientY - hold.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return;
+  if (Math.abs(dx) > Math.abs(dy)) steer(Math.sign(dx)); else if (dy < 0) jump();
+  hold.used = hold.done = true;
+});
+cv.addEventListener('pointerup', e => { if (hold && e.pointerId === hold.id && !hold.used) steer(e.clientX < innerWidth / 2 ? -1 : 1); hold = null; });
+cv.addEventListener('pointercancel', () => hold = null);
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' || e.key === 'p') { if (mode === 'ride') pause(); else if (mode === 'paused') $('resume').click(); return; }
+  if (mode !== 'ride' || e.repeat) return;
+  const act = { ArrowLeft: () => steer(-1), a: () => steer(-1), ArrowRight: () => steer(1), d: () => steer(1), ArrowUp: jump, w: jump, ' ': jump }[e.key];
+  if (act) { e.preventDefault(); act(); }
+});
+
+let last = 0;
+function loop(now) {
+  const dt = Math.min(.034, (now - last) / 1000 || 0); last = now;
+  if (mode === 'ride' || mode === 'crash') { step(dt); hud(); }
+  else if (mode !== 'paused' && !calm) { g.t += dt; g.dist += 9 * dt; }
+  frame(); requestAnimationFrame(loop);
+}
+g = fresh(); g.dist = 60; size(); words(); show('start');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
