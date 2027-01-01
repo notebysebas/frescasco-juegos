@@ -1,0 +1,11 @@
+JUEGOS FRESCASCO: ajedrez y damas / chess and checkers
+
+Sube esta carpeta completa a tu sitio web, por ejemplo como /juego.
+La pagina de inicio es index.html. No necesita base de datos ni instalacion.
+Tiene que abrirse desde un sitio web (https), no con doble clic en el archivo.
+
+---
+
+Upload this whole folder to your website, for example as /juego.
+The start page is index.html. It needs no database and no installation.
+Open it from a website (https), not by double-clicking the file.
